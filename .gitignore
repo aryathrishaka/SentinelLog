@@ -1,0 +1,32 @@
+# Virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Testing
+.pytest_cache/
+.pytest_tmp/
+.coverage
+htmlcov/
+
+# Local database
+data/database/*.db
+data/database/*.db-*
+
+# Environment variables and secrets
+.env
+.env.*
+.streamlit/secrets.toml
+
+# Editor settings
+.vscode/
+.idea/
+
+# Log files
+*.log
+
+# Include synthetic sample logs
+!data/sample_logs/*.log

@@ -1,0 +1,5 @@
+Dec  4 11:00:01 ubuntu sshd[1301]: Failed password for root from 203.0.113.50 port 52001 ssh2
+Dec  4 11:00:10 ubuntu sshd[1302]: Failed password for root from 203.0.113.50 port 52002 ssh2
+Dec  4 11:00:20 ubuntu sshd[1303]: Failed password for root from 203.0.113.50 port 52003 ssh2
+Dec  4 11:00:30 ubuntu sshd[1304]: Failed password for root from 203.0.113.50 port 52004 ssh2
+Dec  4 11:00:40 ubuntu sshd[1305]: Failed password for root from 203.0.113.50 port 52005 ssh2

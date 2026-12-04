@@ -1,0 +1,5 @@
+Dec 4 12:00:01 ubuntu sshd[1401]: Accepted password for alice from 192.0.2.20 port 53001 ssh2
+Dec 4 12:00:02 ubuntu sshd[1402]: Failed password for admin from 999.999.999.999 port 53002 ssh2
+Dec 4 12:00:03 ubuntu sshd[1403]: Failed password for admin from 192.0.2.10 port 99999 ssh2
+Dec 4 29:00:04 ubuntu sshd[1404]: Failed password for admin from 192.0.2.10 port 53004 ssh2
+This is an unsupported log entry

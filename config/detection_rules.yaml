@@ -1,0 +1,26 @@
+rules:
+  ssh_brute_force:
+    enabled: true
+    name: "Potential SSH Brute Force"
+    description: "Repeated failed SSH authentication attempts"
+    threshold: 5
+    time_window_seconds: 300
+    severity: HIGH
+    mitre_attack: T1110.001
+
+  success_after_failures:
+    enabled: true
+    name: "Successful Login After Repeated Failures"
+    description: "Possible account compromise following failed logins"
+    threshold: 5
+    time_window_seconds: 300
+    severity: HIGH
+    mitre_attack: T1078
+
+  invalid_user_attempts:
+    enabled: true
+    name: "Invalid Username Attempts"
+    description: "Repeated authentication attempts using invalid usernames"
+    threshold: 2
+    time_window_seconds: 300
+    severity: MEDIUM
