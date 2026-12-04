@@ -4,6 +4,7 @@ from contextlib import closing
 import altair as alt
 import pandas as pd
 import streamlit as st
+from src.export_utils import safe_csv_export
 
 from src.database import (
     get_connection,
@@ -996,7 +997,7 @@ elif page == "Alert Investigation":
 
         st.download_button(
             "Export Alert Evidence",
-            data=evidence_table.to_csv(index=False),
+            data=safe_csv_export(evidence_table),
             file_name=f"alert_{alert_id}_evidence.csv",
             mime="text/csv",
             key=f"export_evidence_{alert_id}"
@@ -1167,7 +1168,7 @@ elif page == "Security Events":
 
     st.download_button(
         "Export Filtered Events as CSV",
-        data=filtered_events.to_csv(index=False),
+        data=safe_csv_export(filtered_events),
         file_name="sentinellog_security_events.csv",
         mime="text/csv"
     )

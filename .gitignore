@@ -1,4 +1,4 @@
-# Virtual environment
+﻿# Virtual environment
 .venv/
 venv/
 
@@ -29,4 +29,6 @@ data/database/*.db-*
 *.log
 
 # Include synthetic sample logs
-!data/sample_logs/*.log
+!data/sample_logs/auth.log
+!data/sample_logs/test_auth.log
+!data/sample_logs/validation_test.log
