@@ -1,6 +1,13 @@
 import re
 import ipaddress
-from datetime import datetime
+
+from src.timestamps import (
+    DEFAULT_YEAR,
+    DEFAULT_UTC_OFFSET,
+    normalize_timestamp_iso,
+    parse_utc_offset
+)
+
 
 SSH_PATTERN = re.compile(
     r"^(?P<timestamp>\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2})\s+"
@@ -14,7 +21,26 @@ SSH_PATTERN = re.compile(
 )
 
 
-def parse_log_line(line):
+def validate_time_context(year, utc_offset):
+
+    if (
+        not isinstance(year, int)
+        or isinstance(year, bool)
+        or not 1 <= year <= 9999
+    ):
+        raise ValueError("Invalid log year.")
+
+    parse_utc_offset(utc_offset)
+
+
+def parse_log_line(
+    line,
+    year=DEFAULT_YEAR,
+    utc_offset=DEFAULT_UTC_OFFSET
+):
+
+    validate_time_context(year, utc_offset)
+
     match = SSH_PATTERN.match(line.strip())
 
     if not match:
@@ -23,9 +49,11 @@ def parse_log_line(line):
     event = match.groupdict()
 
     try:
-        datetime.strptime(
-            f"2026 {event['timestamp']}",
-            "%Y %b %d %H:%M:%S"
+
+        event["timestamp_utc"] = normalize_timestamp_iso(
+            event["timestamp"],
+            year,
+            utc_offset
         )
 
         event["source_ip"] = str(
@@ -41,7 +69,7 @@ def parse_log_line(line):
         if event["pid"] <= 0:
             return None
 
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
 
     event["invalid_user"] = bool(event["invalid_user"])
@@ -52,23 +80,39 @@ def parse_log_line(line):
         else "LOGIN_SUCCESS"
     )
 
+    event["source_year"] = year
+    event["source_utc_offset"] = utc_offset
+
     return event
 
 
-def parse_log_text(log_text):
+def parse_log_text(
+    log_text,
+    year=DEFAULT_YEAR,
+    utc_offset=DEFAULT_UTC_OFFSET
+):
+
+    validate_time_context(year, utc_offset)
+
     events = []
     skipped = []
 
     for line_number, line in enumerate(
         log_text.splitlines(), start=1
     ):
+
         if not line.strip():
             continue
 
-        event = parse_log_line(line)
+        event = parse_log_line(
+            line,
+            year=year,
+            utc_offset=utc_offset
+        )
 
         if event is not None:
             events.append(event)
+
         else:
             skipped.append({
                 "line_number": line_number,
@@ -78,8 +122,22 @@ def parse_log_text(log_text):
     return events, skipped
 
 
-def parse_log_file(file_path):
-    with open(file_path, "r", encoding="utf-8") as file:
-        events, _ = parse_log_text(file.read())
+def parse_log_file(
+    file_path,
+    year=DEFAULT_YEAR,
+    utc_offset=DEFAULT_UTC_OFFSET
+):
+
+    with open(
+        file_path,
+        "r",
+        encoding="utf-8-sig"
+    ) as file:
+
+        events, _ = parse_log_text(
+            file.read(),
+            year=year,
+            utc_offset=utc_offset
+        )
 
     return events
