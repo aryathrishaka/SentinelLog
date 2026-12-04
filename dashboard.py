@@ -1,31 +1,137 @@
-from src.parser import parse_log_text
-from src.database import store_events
-from src.detector import run_detection
-from src.alerts import store_alerts
 import json
 from contextlib import closing
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
-from src.database import get_connection, initialize_database
-from src.alerts import initialize_alert_table
+from src.database import (
+    get_connection,
+    initialize_database,
+    store_events
+)
+from src.alerts import (
+    initialize_alert_table,
+    store_alerts
+)
+from src.parser import parse_log_text
+from src.detector import run_detection
+from src.config_loader import load_detection_rules
 
+
+# ==================================================
+# PAGE CONFIGURATION
+# ==================================================
 
 st.set_page_config(
-    page_title="SentinelLog",
+    page_title="SentinelLog | Security Operations",
     page_icon="🛡️",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
+
+
+# ==================================================
+# CUSTOM STYLING
+# ==================================================
+
+st.markdown("""
+<style>
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+    max-width: 1600px;
+}
+
+[data-testid="stMetric"] {
+    background-color: #151E2E;
+    border: 1px solid #263449;
+    border-radius: 10px;
+    padding: 18px;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #94A3B8;
+    font-size: 13px;
+}
+
+[data-testid="stMetricValue"] {
+    font-size: 28px;
+    font-weight: 600;
+}
+
+[data-testid="stSidebar"] {
+    border-right: 1px solid #263449;
+}
+
+h1, h2, h3 {
+    letter-spacing: -0.5px;
+}
+
+.stButton > button {
+    border-radius: 7px;
+    font-weight: 500;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #263449;
+    border-radius: 8px;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# ==================================================
+# CONSTANTS
+# ==================================================
+
+DATASET_YEAR = 2026
+
+SEVERITIES = [
+    "CRITICAL",
+    "HIGH",
+    "MEDIUM",
+    "LOW"
+]
+
+SEVERITY_COLORS = [
+    "#B91C1C",
+    "#F87171",
+    "#FBBF24",
+    "#34D399"
+]
+
+STATUSES = [
+    "OPEN",
+    "INVESTIGATING",
+    "TRUE_POSITIVE",
+    "FALSE_POSITIVE",
+    "CLOSED"
+]
+
+
+# ==================================================
+# DATABASE INITIALIZATION
+# ==================================================
 
 initialize_database()
 initialize_alert_table()
 
 
+# ==================================================
+# DATABASE FUNCTIONS
+# ==================================================
+
 def load_events():
     with closing(get_connection()) as conn:
         return pd.read_sql_query(
-            "SELECT * FROM security_events ORDER BY id",
+            """
+            SELECT *
+            FROM security_events
+            ORDER BY id
+            """,
             conn
         )
 
@@ -33,21 +139,61 @@ def load_events():
 def load_alerts():
     with closing(get_connection()) as conn:
         return pd.read_sql_query(
-            "SELECT * FROM security_alerts ORDER BY timestamp DESC",
+            """
+            SELECT *
+            FROM security_alerts
+            ORDER BY timestamp DESC, id DESC
+            """,
             conn
         )
 
 
 def update_alert(alert_id, status, notes):
+    if status not in STATUSES:
+        raise ValueError("Invalid alert status")
+
     with closing(get_connection()) as conn:
-        conn.execute("""
+        conn.execute(
+            """
             UPDATE security_alerts
             SET status = ?, analyst_notes = ?
             WHERE id = ?
-        """, (status, notes, int(alert_id)))
+            """,
+            (status, notes, int(alert_id))
+        )
 
         conn.commit()
 
+
+def severity_style(value):
+    colors = {
+        "CRITICAL": "#B91C1C",
+        "HIGH": "#F87171",
+        "MEDIUM": "#FBBF24",
+        "LOW": "#34D399"
+    }
+
+    return (
+        f"color: {colors.get(value, '#94A3B8')};"
+        "font-weight: bold;"
+    )
+
+
+def status_style(value):
+    colors = {
+        "OPEN": "#60A5FA",
+        "INVESTIGATING": "#FBBF24",
+        "TRUE_POSITIVE": "#F87171",
+        "FALSE_POSITIVE": "#34D399",
+        "CLOSED": "#94A3B8"
+    }
+
+    return f"color: {colors.get(value, '#94A3B8')};"
+
+
+# ==================================================
+# LOAD DATA
+# ==================================================
 
 events = load_events()
 alerts = load_alerts()
@@ -68,36 +214,69 @@ open_alerts = alerts[
     alerts["status"] == "OPEN"
 ]
 
-
-# Sidebar
-
-st.sidebar.title("SentinelLog")
-
-page = st.sidebar.radio(
-    "Navigation",
-    [
-        "Overview",
-        "Log Ingestion",
-        "Alert Investigation",
-        "Security Events",
-        "Detection Rules"
-    ]
-)
-
-st.sidebar.divider()
-st.sidebar.caption("Security Monitoring Prototype")
-st.sidebar.info("Data source: Synthetic SSH authentication logs")
-st.sidebar.caption("Mode: Batch analysis")
+investigating_alerts = alerts[
+    alerts["status"] == "INVESTIGATING"
+]
 
 
-# Overview
+# ==================================================
+# SIDEBAR
+# ==================================================
+
+with st.sidebar:
+
+    st.markdown("## SENTINELLOG")
+
+    st.caption("Security Operations Workspace")
+
+    st.divider()
+
+    page = st.radio(
+        "Navigation",
+        [
+            "Overview",
+            "Log Ingestion",
+            "Alert Investigation",
+            "Security Events",
+            "Detection Rules"
+        ]
+    )
+
+    st.divider()
+
+    st.caption("DATABASE SUMMARY")
+
+    st.write(f"Stored events: {len(events)}")
+    st.write(f"Stored alerts: {len(alerts)}")
+
+    st.divider()
+
+    st.caption("SYSTEM INFORMATION")
+
+    st.info("Mode: Batch security analysis")
+
+    st.caption(
+        "Supports Linux SSH password authentication logs."
+    )
+
+    st.caption(
+        f"Dataset year: {DATASET_YEAR} | Timezone: UTC"
+    )
+
+    st.caption("SentinelLog • v1.0 Prototype")
+
+
+# ==================================================
+# OVERVIEW PAGE
+# ==================================================
 
 if page == "Overview":
 
     st.title("Security Operations Overview")
 
     st.caption(
-        "Authentication monitoring and rule-based threat detection"
+        "Authentication monitoring, threat detection "
+        "and security investigations."
     )
 
     c1, c2, c3, c4, c5 = st.columns(5)
@@ -112,34 +291,243 @@ if page == "Overview":
 
     left, right = st.columns(2)
 
+    # Severity chart
+
     with left:
+
         st.subheader("Alerts by Severity")
 
-        severity_counts = alerts["severity"].value_counts()
+        if alerts.empty:
 
-        st.bar_chart(severity_counts)
+            st.info("No security alerts available.")
+
+        else:
+
+            severity_counts = (
+                alerts["severity"]
+                .value_counts()
+                .rename_axis("Severity")
+                .reset_index(name="Alerts")
+            )
+
+            severity_chart = (
+                alt.Chart(severity_counts)
+                .mark_bar(cornerRadiusEnd=5)
+                .encode(
+                    x=alt.X(
+                        "Alerts:Q",
+                        title="Alert count",
+                        axis=alt.Axis(tickMinStep=1)
+                    ),
+                    y=alt.Y(
+                        "Severity:N",
+                        sort=SEVERITIES,
+                        title=None
+                    ),
+                    color=alt.Color(
+                        "Severity:N",
+                        scale=alt.Scale(
+                            domain=SEVERITIES,
+                            range=SEVERITY_COLORS
+                        ),
+                        legend=None
+                    ),
+                    tooltip=[
+                        "Severity",
+                        "Alerts"
+                    ]
+                )
+                .properties(height=220)
+            )
+
+            st.altair_chart(
+                severity_chart,
+                use_container_width=True
+            )
+
+    # Failed login chart
 
     with right:
+
         st.subheader("Failed Logins by Source IP")
 
-        ip_counts = failed_logins["source_ip"].value_counts()
+        if failed_logins.empty:
 
-        st.bar_chart(ip_counts)
+            st.info("No failed authentication events.")
+
+        else:
+
+            ip_counts = (
+                failed_logins["source_ip"]
+                .value_counts()
+                .head(10)
+                .rename_axis("Source IP")
+                .reset_index(name="Failed Attempts")
+            )
+
+            ip_chart = (
+                alt.Chart(ip_counts)
+                .mark_bar(
+                    color="#2DD4BF",
+                    cornerRadiusEnd=5
+                )
+                .encode(
+                    x=alt.X(
+                        "Failed Attempts:Q",
+                        title="Failed attempts",
+                        axis=alt.Axis(tickMinStep=1)
+                    ),
+                    y=alt.Y(
+                        "Source IP:N",
+                        sort="-x",
+                        title=None
+                    ),
+                    tooltip=[
+                        "Source IP",
+                        "Failed Attempts"
+                    ]
+                )
+                .properties(height=220)
+            )
+
+            st.altair_chart(
+                ip_chart,
+                use_container_width=True
+            )
+
+    # Authentication summary
 
     st.subheader("Authentication Summary")
 
-    c1, c2 = st.columns(2)
+    c1, c2, c3 = st.columns(3)
 
-    c1.metric("Successful Logins", len(successful_logins))
+    c1.metric(
+        "Successful Logins",
+        len(successful_logins)
+    )
+
     c2.metric(
         "Unique Source IPs",
         events["source_ip"].nunique()
     )
 
-    st.subheader("Recent Alerts")
+    c3.metric(
+        "Under Investigation",
+        len(investigating_alerts)
+    )
 
-    st.dataframe(
-        alerts[
+    st.divider()
+
+    # Authentication timeline
+
+    st.subheader("Authentication Activity Timeline")
+
+    if events.empty:
+
+        st.info("Upload logs to view authentication activity.")
+
+    else:
+
+        timeline = events.copy()
+
+        timeline["event_time"] = pd.to_datetime(
+            str(DATASET_YEAR) + " " + timeline["timestamp"],
+            format="%Y %b %d %H:%M:%S",
+            errors="coerce",
+            utc=True
+        )
+
+        timeline = timeline.dropna(
+            subset=["event_time"]
+        )
+
+        if timeline.empty:
+
+            st.warning("No valid timestamps for the timeline.")
+
+        else:
+
+            timeline["time_bucket"] = (
+                timeline["event_time"].dt.floor("5min")
+            )
+
+            timeline_counts = (
+                timeline.groupby(
+                    ["time_bucket", "event_type"]
+                )
+                .size()
+                .reset_index(name="count")
+            )
+
+            timeline_chart = (
+                alt.Chart(timeline_counts)
+                .mark_bar()
+                .encode(
+                    x=alt.X(
+                        "time_bucket:T",
+                        title="Event time (UTC)",
+                        scale=alt.Scale(type="utc")
+                    ),
+                    y=alt.Y(
+                        "count:Q",
+                        title="Authentication events",
+                        axis=alt.Axis(tickMinStep=1)
+                    ),
+                    color=alt.Color(
+                        "event_type:N",
+                        title="Event Type",
+                        scale=alt.Scale(
+                            domain=[
+                                "LOGIN_FAILED",
+                                "LOGIN_SUCCESS"
+                            ],
+                            range=[
+                                "#F87171",
+                                "#34D399"
+                            ]
+                        )
+                    ),
+                    tooltip=[
+                        alt.Tooltip(
+                            "time_bucket:T",
+                            title="Time (UTC)",
+                            format="%H:%M"
+                        ),
+                        alt.Tooltip(
+                            "event_type:N",
+                            title="Event type"
+                        ),
+                        alt.Tooltip(
+                            "count:Q",
+                            title="Events"
+                        )
+                    ]
+                )
+                .properties(height=240)
+            )
+
+            st.altair_chart(
+                timeline_chart,
+                use_container_width=True
+            )
+
+            st.caption(
+                "Events grouped into five-minute intervals."
+            )
+
+    st.divider()
+
+    # Recent alerts
+
+    st.subheader("Recent Security Alerts")
+
+    if alerts.empty:
+
+        st.info("No alerts have been generated.")
+
+    else:
+
+        recent_alerts = alerts[
             [
                 "timestamp",
                 "alert_name",
@@ -147,44 +535,230 @@ if page == "Overview":
                 "source_ip",
                 "status"
             ]
-        ],
-        use_container_width=True,
-        hide_index=True
+        ].head(10).rename(
+            columns={
+                "timestamp": "Timestamp",
+                "alert_name": "Alert",
+                "severity": "Severity",
+                "source_ip": "Source IP",
+                "status": "Status"
+            }
+        )
+
+        styled_alerts = (
+            recent_alerts.style
+            .map(
+                severity_style,
+                subset=["Severity"]
+            )
+            .map(
+                status_style,
+                subset=["Status"]
+            )
+        )
+
+        st.dataframe(
+            styled_alerts,
+            use_container_width=True,
+            hide_index=True
+        )
+
+
+# ==================================================
+# LOG INGESTION PAGE
+# ==================================================
+
+elif page == "Log Ingestion":
+
+    st.title("Log Ingestion")
+
+    st.caption(
+        "Import authentication logs and execute detection rules."
     )
 
+    st.info(
+        "Supported format: Linux SSH password authentication "
+        "logs in syslog format. Upload only logs you are "
+        "authorized to process."
+    )
 
-# Alert Investigation
+    c1, c2 = st.columns(2)
+
+    c1.metric("Dataset Year", DATASET_YEAR)
+    c2.metric("Assumed Timezone", "UTC")
+
+    uploaded_file = st.file_uploader(
+        "Upload authentication log",
+        type=["log", "txt"]
+    )
+
+    if uploaded_file is None:
+
+        st.info(
+            "Select a supported authentication log file "
+            "to begin analysis."
+        )
+
+    else:
+
+        try:
+
+            log_text = uploaded_file.getvalue().decode(
+                "utf-8-sig"
+            )
+
+        except UnicodeDecodeError:
+
+            st.error(
+                "Please upload a UTF-8 encoded log file."
+            )
+
+            st.stop()
+
+        parsed_events, skipped = parse_log_text(log_text)
+
+        st.subheader("Ingestion Preview")
+
+        c1, c2, c3 = st.columns(3)
+
+        c1.metric(
+            "Non-empty Log Lines",
+            len(parsed_events) + len(skipped)
+        )
+
+        c2.metric(
+            "Valid Events",
+            len(parsed_events)
+        )
+
+        c3.metric(
+            "Rejected Lines",
+            len(skipped)
+        )
+
+        if parsed_events:
+
+            st.subheader("Parsed Security Events")
+
+            st.dataframe(
+                pd.DataFrame(parsed_events),
+                use_container_width=True,
+                hide_index=True
+            )
+
+        if skipped:
+
+            with st.expander(
+                "View Invalid or Unsupported Log Entries"
+            ):
+
+                st.dataframe(
+                    pd.DataFrame(skipped),
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+        if st.button(
+            "Ingest Logs & Run Detection",
+            disabled=not parsed_events,
+            type="primary",
+            use_container_width=True
+        ):
+
+            try:
+
+                with st.spinner("Processing security events..."):
+
+                    inserted = store_events(parsed_events)
+
+                    detected_alerts = run_detection(
+                        year=DATASET_YEAR
+                    )
+
+                    new_alerts = store_alerts(
+                        detected_alerts
+                    )
+
+            except Exception:
+
+                st.error(
+                    "Processing failed. Some events may have "
+                    "been stored. Check the input data and "
+                    "detection configuration before retrying."
+                )
+
+            else:
+
+                st.success("Log analysis completed successfully.")
+
+                c1, c2, c3 = st.columns(3)
+
+                c1.metric(
+                    "New Events Stored",
+                    inserted
+                )
+
+                c2.metric(
+                    "Duplicate Events",
+                    len(parsed_events) - inserted
+                )
+
+                c3.metric(
+                    "New Alerts",
+                    new_alerts
+                )
+
+                st.write(
+                    "Total alerts detected across stored data: "
+                    f"{len(detected_alerts)}"
+                )
+
+                st.caption(
+                    "Open Overview or Alert Investigation "
+                    "to inspect the updated records."
+                )
+
+
+# ==================================================
+# ALERT INVESTIGATION PAGE
+# ==================================================
 
 elif page == "Alert Investigation":
 
     st.title("Alert Investigation")
 
+    st.caption(
+        "Review security alerts, inspect evidence "
+        "and document analyst decisions."
+    )
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric("Total Alerts", len(alerts))
+    c2.metric("Open Alerts", len(open_alerts))
+    c3.metric(
+        "Investigating",
+        len(investigating_alerts)
+    )
+
+    st.divider()
+
     col1, col2 = st.columns(2)
 
     with col1:
+
         severity_filter = st.multiselect(
             "Severity",
-            ["CRITICAL", "HIGH", "MEDIUM", "LOW"],
-            default=["HIGH", "MEDIUM"]
+            SEVERITIES,
+            default=SEVERITIES
         )
 
     with col2:
+
         status_filter = st.multiselect(
-            "Alert status",
-            [
-                "OPEN",
-                "INVESTIGATING",
-                "TRUE_POSITIVE",
-                "FALSE_POSITIVE",
-                "CLOSED"
-            ],
-            default=[
-                "OPEN",
-                "INVESTIGATING",
-                "TRUE_POSITIVE",
-                "FALSE_POSITIVE",
-                "CLOSED"
-            ]
+            "Alert Status",
+            STATUSES,
+            default=STATUSES
         )
 
     filtered = alerts[
@@ -192,28 +766,62 @@ elif page == "Alert Investigation":
         & alerts["status"].isin(status_filter)
     ]
 
+    st.caption(
+        f"Showing {len(filtered)} of {len(alerts)} alerts"
+    )
+
+    alert_table = filtered[
+        [
+            "id",
+            "alert_name",
+            "severity",
+            "source_ip",
+            "username",
+            "status"
+        ]
+    ].rename(
+        columns={
+            "id": "ID",
+            "alert_name": "Alert",
+            "severity": "Severity",
+            "source_ip": "Source IP",
+            "username": "Username",
+            "status": "Status"
+        }
+    )
+
     st.dataframe(
-        filtered[
-            [
-                "id",
-                "alert_name",
-                "severity",
-                "source_ip",
-                "username",
-                "status"
-            ]
-        ],
+        alert_table.style
+        .map(
+            severity_style,
+            subset=["Severity"]
+        )
+        .map(
+            status_style,
+            subset=["Status"]
+        ),
         use_container_width=True,
         hide_index=True
     )
 
     if filtered.empty:
+
         st.info("No alerts match the selected filters.")
 
     else:
+
+        alert_labels = {
+            int(row["id"]): (
+                f"#{row['id']} | {row['severity']} | "
+                f"{row['alert_name']} | {row['source_ip']}"
+            )
+            for _, row in filtered.iterrows()
+        }
+
         alert_id = st.selectbox(
             "Select an alert to investigate",
-            filtered["id"].tolist()
+            options=list(alert_labels.keys()),
+            format_func=lambda value: alert_labels[value]
         )
 
         selected = filtered[
@@ -221,92 +829,262 @@ elif page == "Alert Investigation":
         ].iloc[0]
 
         st.divider()
-        st.subheader(selected["alert_name"])
 
-        c1, c2, c3 = st.columns(3)
+        st.subheader(
+            f"Alert #{alert_id} — {selected['alert_name']}"
+        )
 
-        c1.metric("Severity", selected["severity"])
-        c2.metric("Source IP", selected["source_ip"])
-        c3.metric("Evidence Events", selected["event_count"])
+        c1, c2, c3, c4 = st.columns(4)
 
-        st.write("**Hostname:**", selected["hostname"])
-        st.write("**Username:**", selected["username"])
-        st.write("**Timestamp:**", selected["timestamp"])
-        st.write("**MITRE ATT&CK:**", selected["mitre_attack"])
-        st.write("**Description:**", selected["description"])
+        c1.metric(
+            "Severity",
+            selected["severity"]
+        )
+
+        c2.metric(
+            "Source IP",
+            selected["source_ip"]
+        )
+
+        c3.metric(
+            "Evidence Events",
+            selected["event_count"]
+        )
+
+        c4.metric(
+            "Status",
+            selected["status"]
+        )
+
+        details_left, details_right = st.columns(2)
+
+        with details_left:
+
+            st.write(
+                "**Hostname:**",
+                selected["hostname"]
+            )
+
+            st.write(
+                "**Username at trigger:**",
+                selected["username"]
+            )
+
+            st.write(
+                "**Rule ID:**",
+                selected["rule_id"]
+            )
+
+        with details_right:
+
+            st.write(
+                "**Timestamp:**",
+                selected["timestamp"]
+            )
+
+            st.write(
+                "**MITRE ATT&CK:**",
+                selected["mitre_attack"]
+            )
+
+            st.write(
+                "**Created at:**",
+                selected["created_at"]
+            )
+
+        st.write(
+            "**Description:**",
+            selected["description"]
+        )
+
+        st.warning(
+            "A detection alert represents suspicious activity, "
+            "not automatically a confirmed security incident."
+        )
+
+        # Correlated evidence
 
         st.subheader("Correlated Evidence")
 
-        evidence_ids = json.loads(selected["evidence_ids"])
+        evidence_ids = json.loads(
+            selected["evidence_ids"]
+        )
 
         evidence = events[
             events["id"].isin(evidence_ids)
         ]
 
+        evidence_table = evidence[
+            [
+                "id",
+                "timestamp",
+                "hostname",
+                "username",
+                "source_ip",
+                "source_port",
+                "invalid_user",
+                "event_type"
+            ]
+        ].rename(
+            columns={
+                "id": "Event ID",
+                "timestamp": "Timestamp",
+                "hostname": "Hostname",
+                "username": "Username",
+                "source_ip": "Source IP",
+                "source_port": "Port",
+                "invalid_user": "Invalid User",
+                "event_type": "Event Type"
+            }
+        )
+
         st.dataframe(
-            evidence,
+            evidence_table,
             use_container_width=True,
             hide_index=True
         )
 
+        if len(evidence) != len(evidence_ids):
+
+            st.warning(
+                "Some referenced evidence events are missing."
+            )
+
+        st.download_button(
+            "Export Alert Evidence",
+            data=evidence_table.to_csv(index=False),
+            file_name=f"alert_{alert_id}_evidence.csv",
+            mime="text/csv",
+            key=f"export_evidence_{alert_id}"
+        )
+
+        st.divider()
+
+        # Investigation form
+
         st.subheader("Analyst Investigation")
 
-        statuses = [
-            "OPEN",
-            "INVESTIGATING",
-            "TRUE_POSITIVE",
-            "FALSE_POSITIVE",
-            "CLOSED"
-        ]
+        current_status = selected["status"]
+
+        status_index = (
+            STATUSES.index(current_status)
+            if current_status in STATUSES
+            else 0
+        )
+
+        current_notes = selected["analyst_notes"]
+
+        if pd.isna(current_notes):
+
+            current_notes = ""
 
         with st.form(f"investigation_{alert_id}"):
 
             new_status = st.selectbox(
-                "Investigation status",
-                statuses,
-                index=statuses.index(selected["status"])
+                "Investigation Status",
+                STATUSES,
+                index=status_index,
+                key=f"status_{alert_id}"
             )
 
             notes = st.text_area(
-                "Analyst notes",
-                value=selected["analyst_notes"] or ""
+                "Analyst Notes",
+                value=current_notes,
+                height=180,
+                key=f"notes_{alert_id}",
+                placeholder=(
+                    "Document observations, supporting evidence "
+                    "and investigation conclusions."
+                )
             )
 
             submitted = st.form_submit_button(
-                "Save Investigation"
+                "Save Investigation",
+                type="primary",
+                use_container_width=True
             )
 
             if submitted:
+
                 update_alert(
                     alert_id,
                     new_status,
                     notes
                 )
 
+                st.session_state["investigation_saved"] = True
+
                 st.rerun()
 
+        if st.session_state.pop(
+            "investigation_saved",
+            False
+        ):
 
-# Security Events
+            st.success("Investigation saved successfully.")
+
+
+# ==================================================
+# SECURITY EVENTS PAGE
+# ==================================================
 
 elif page == "Security Events":
 
     st.title("Security Event Explorer")
 
-    event_filter = st.selectbox(
-        "Event type",
-        ["ALL", "LOGIN_FAILED", "LOGIN_SUCCESS"]
+    st.caption(
+        "Search, filter and export normalized authentication events."
     )
 
-    search_ip = st.text_input("Search source IP")
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric("Total Events", len(events))
+    c2.metric("Failed Logins", len(failed_logins))
+    c3.metric("Successful Logins", len(successful_logins))
+
+    st.divider()
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+
+        event_filter = st.selectbox(
+            "Event Type",
+            [
+                "ALL",
+                "LOGIN_FAILED",
+                "LOGIN_SUCCESS"
+            ]
+        )
+
+    with col2:
+
+        search_ip = st.text_input(
+            "Source IP",
+            placeholder="Search IP address"
+        )
+
+    with col3:
+
+        search_username = st.text_input(
+            "Username",
+            placeholder="Search username"
+        )
+
+    invalid_only = st.checkbox(
+        "Show invalid username attempts only"
+    )
 
     filtered_events = events.copy()
 
     if event_filter != "ALL":
+
         filtered_events = filtered_events[
             filtered_events["event_type"] == event_filter
         ]
 
     if search_ip:
+
         filtered_events = filtered_events[
             filtered_events["source_ip"].str.contains(
                 search_ip,
@@ -315,7 +1093,27 @@ elif page == "Security Events":
             )
         ]
 
-    st.write(f"Showing {len(filtered_events)} events")
+    if search_username:
+
+        filtered_events = filtered_events[
+            filtered_events["username"].str.contains(
+                search_username,
+                case=False,
+                regex=False,
+                na=False
+            )
+        ]
+
+    if invalid_only:
+
+        filtered_events = filtered_events[
+            filtered_events["invalid_user"] == 1
+        ]
+
+    st.caption(
+        f"Showing {len(filtered_events)} "
+        f"of {len(events)} security events"
+    )
 
     st.dataframe(
         filtered_events,
@@ -324,35 +1122,90 @@ elif page == "Security Events":
     )
 
     st.download_button(
-        "Export Events as CSV",
-        filtered_events.to_csv(index=False),
-        file_name="security_events.csv",
+        "Export Filtered Events as CSV",
+        data=filtered_events.to_csv(index=False),
+        file_name="sentinellog_security_events.csv",
         mime="text/csv"
     )
 
 
-# Detection Rules
+# ==================================================
+# DETECTION RULES PAGE
+# ==================================================
 
 elif page == "Detection Rules":
 
     st.title("Detection Rule Configuration")
 
-    from src.config_loader import load_detection_rules
+    st.caption(
+        "Inspect the YAML-based detection policy "
+        "used by SentinelLog."
+    )
 
     rules = load_detection_rules()
 
+    enabled_count = sum(
+        bool(rule["enabled"])
+        for rule in rules.values()
+    )
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric(
+        "Total Rules",
+        len(rules)
+    )
+
+    c2.metric(
+        "Enabled Rules",
+        enabled_count
+    )
+
+    c3.metric(
+        "Disabled Rules",
+        len(rules) - enabled_count
+    )
+
+    st.divider()
+
     for rule_id, rule in rules.items():
 
-        with st.expander(rule["name"]):
+        rule_state = (
+            "ENABLED"
+            if rule["enabled"]
+            else "DISABLED"
+        )
 
-            st.write("**Rule ID:**", rule_id)
-            st.write("**Enabled:**", rule["enabled"])
-            st.write("**Severity:**", rule["severity"])
-            st.write("**Threshold:**", rule["threshold"])
+        with st.expander(
+            f"{rule['name']} | "
+            f"{rule['severity']} | {rule_state}"
+        ):
+
+            col1, col2, col3 = st.columns(3)
+
+            col1.metric(
+                "Threshold",
+                rule["threshold"]
+            )
+
+            col2.metric(
+                "Time Window",
+                f"{rule['time_window_seconds']}s"
+            )
+
+            col3.metric(
+                "Severity",
+                rule["severity"]
+            )
 
             st.write(
-                "**Time window:**",
-                f"{rule['time_window_seconds']} seconds"
+                "**Rule ID:**",
+                rule_id
+            )
+
+            st.write(
+                "**Enabled:**",
+                rule["enabled"]
             )
 
             st.write(
@@ -366,100 +1219,13 @@ elif page == "Detection Rules":
             )
 
     st.info(
-        "Detection rules can be modified in "
-        "config/detection_rules.yaml."
+        "Detection rules are maintained in "
+        "config/detection_rules.yaml. "
+        "Changes apply when detection is executed again. "
+        "Previously stored alerts remain as historical records."
     )
-
-# Log Ingestion
-
-elif page == "Log Ingestion":
-
-    st.title("Log Ingestion")
 
     st.caption(
-        "Import authentication logs and run security detection"
+        "Detection thresholds are configurable demonstration "
+        "values and are not universal production standards."
     )
-
-    st.info(
-        "Currently supports Linux SSH password authentication "
-        "logs in the supported syslog format."
-    )
-
-    uploaded_file = st.file_uploader(
-        "Upload authentication log",
-        type=["log", "txt"]
-    )
-
-    st.write("**Dataset year:** 2026")
-    st.write("**Assumed timezone:** UTC")
-
-    if uploaded_file is not None:
-
-        try:
-            log_text = uploaded_file.getvalue().decode("utf-8")
-
-        except UnicodeDecodeError:
-            st.error("Please upload a UTF-8 encoded log file.")
-            st.stop()
-
-        events_parsed, skipped = parse_log_text(log_text)
-
-        st.subheader("Ingestion Preview")
-
-        c1, c2, c3 = st.columns(3)
-
-        c1.metric(
-            "Non-empty Log Lines",
-            len(events_parsed) + len(skipped)
-        )
-
-        c2.metric("Valid Events", len(events_parsed))
-        c3.metric("Unsupported Lines", len(skipped))
-
-        if events_parsed:
-
-            st.subheader("Parsed Events")
-
-            st.dataframe(
-                pd.DataFrame(events_parsed),
-                hide_index=True
-            )
-
-        if skipped:
-
-            with st.expander("View Unsupported Log Entries"):
-
-                st.dataframe(
-                    pd.DataFrame(skipped),
-                    hide_index=True
-                )
-
-        if st.button(
-            "Ingest Logs & Run Detection",
-            disabled=not events_parsed,
-            type="primary"
-        ):
-
-            inserted = store_events(events_parsed)
-
-            detected_alerts = run_detection(year=2026)
-
-            new_alerts = store_alerts(detected_alerts)
-
-            st.success("Log analysis completed.")
-
-            c1, c2, c3 = st.columns(3)
-
-            c1.metric("New Events Stored", inserted)
-
-            c2.metric(
-                "Duplicate Events",
-                len(events_parsed) - inserted
-            )
-
-            c3.metric("New Alerts", new_alerts)
-
-            st.write(
-                f"Total alerts detected across stored data: "
-                f"{len(detected_alerts)}"
-            )
