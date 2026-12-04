@@ -14,7 +14,8 @@ from src.alerts import (
     initialize_alert_table,
     store_alerts
 )
-from src.parser import parse_log_text
+from src.parser import parse_log_text, validate_time_context
+from src.timestamps import DEFAULT_YEAR, DEFAULT_UTC_OFFSET
 from src.detector import run_detection
 from src.config_loader import load_detection_rules
 
@@ -87,7 +88,7 @@ h1, h2, h3 {
 # CONSTANTS
 # ==================================================
 
-DATASET_YEAR = 2026
+DATASET_YEAR = DEFAULT_YEAR
 
 SEVERITIES = [
     "CRITICAL",
@@ -260,7 +261,7 @@ with st.sidebar:
     )
 
     st.caption(
-        f"Dataset year: {DATASET_YEAR} | Timezone: UTC"
+        "Storage timezone: UTC | Configurable source timestamps"
     )
 
     st.caption("SentinelLog • v1.0 Prototype")
@@ -431,8 +432,7 @@ if page == "Overview":
         timeline = events.copy()
 
         timeline["event_time"] = pd.to_datetime(
-            str(DATASET_YEAR) + " " + timeline["timestamp"],
-            format="%Y %b %d %H:%M:%S",
+            timeline["timestamp_utc"],
             errors="coerce",
             utc=True
         )
@@ -584,8 +584,44 @@ elif page == "Log Ingestion":
 
     c1, c2 = st.columns(2)
 
-    c1.metric("Dataset Year", DATASET_YEAR)
-    c2.metric("Assumed Timezone", "UTC")
+    with c1:
+
+        source_year = int(st.number_input(
+            "Source Log Year",
+            min_value=1900,
+            max_value=2100,
+            value=DEFAULT_YEAR,
+            step=1
+        ))
+
+    with c2:
+
+        source_utc_offset = st.text_input(
+            "Source UTC Offset",
+            value=DEFAULT_UTC_OFFSET,
+            help="Examples: +00:00 for UTC, +05:30 for IST, -05:00."
+        ).strip()
+
+    st.caption("All stored timestamps are normalized to UTC.")
+
+    st.warning(
+        "Legacy syslog timestamps do not contain a year "
+        "or timezone. Select the correct source values. "
+        "Logs spanning different years or UTC offsets "
+        "must be ingested separately."
+    )
+
+    try:
+
+        validate_time_context(
+            source_year,
+            source_utc_offset
+        )
+
+    except ValueError as error:
+
+        st.error(str(error))
+        st.stop()
 
     uploaded_file = st.file_uploader(
         "Upload authentication log",
@@ -615,7 +651,11 @@ elif page == "Log Ingestion":
 
             st.stop()
 
-        parsed_events, skipped = parse_log_text(log_text)
+        parsed_events, skipped = parse_log_text(
+            log_text,
+            year=source_year,
+            utc_offset=source_utc_offset
+        )
 
         st.subheader("Ingestion Preview")
 
@@ -671,9 +711,7 @@ elif page == "Log Ingestion":
 
                     inserted = store_events(parsed_events)
 
-                    detected_alerts = run_detection(
-                        year=DATASET_YEAR
-                    )
+                    detected_alerts = run_detection()
 
                     new_alerts = store_alerts(
                         detected_alerts
@@ -918,6 +956,9 @@ elif page == "Alert Investigation":
             [
                 "id",
                 "timestamp",
+                "timestamp_utc",
+                "source_year",
+                "source_utc_offset",
                 "hostname",
                 "username",
                 "source_ip",
@@ -928,7 +969,10 @@ elif page == "Alert Investigation":
         ].rename(
             columns={
                 "id": "Event ID",
-                "timestamp": "Timestamp",
+                "timestamp": "Original Timestamp",
+                "timestamp_utc": "Timestamp (UTC)",
+                "source_year": "Source Year",
+                "source_utc_offset": "Source UTC Offset",
                 "hostname": "Hostname",
                 "username": "Username",
                 "source_ip": "Source IP",
