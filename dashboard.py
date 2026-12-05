@@ -48,43 +48,90 @@ st.markdown("""
 }
 
 [data-testid="stMetric"] {
-    background-color: #151E2E;
-    border: 1px solid #263449;
+    background-color: #20242D;
+    border: 1px solid #303640;
     border-radius: 10px;
-    padding: 18px;
+    padding: 20px;
+    transition: border-color 0.2s ease;
+}
+
+[data-testid="stMetric"]:hover {
+    border-color: #E8B65D;
 }
 
 [data-testid="stMetricLabel"] {
-    color: #94A3B8;
+    color: #9CA3AF;
     font-size: 13px;
 }
 
 [data-testid="stMetricValue"] {
-    font-size: 28px;
-    font-weight: 600;
+    color: #F1F3F5;
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -1px;
 }
 
 [data-testid="stSidebar"] {
-    border-right: 1px solid #263449;
+    background-color: #191C23;
+    border-right: 1px solid #303640;
 }
 
-h1, h2, h3 {
+[data-testid="stSidebar"] h2 {
+    color: #E8B65D;
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+h1 {
+    font-weight: 650;
+    letter-spacing: -1px;
+}
+
+h2, h3 {
     letter-spacing: -0.5px;
+    font-weight: 600;
 }
 
 .stButton > button {
-    border-radius: 7px;
+    border-radius: 8px;
     font-weight: 500;
 }
 
 [data-testid="stDataFrame"] {
-    border: 1px solid #263449;
+    border: 1px solid #303640;
     border-radius: 8px;
 }
 
+[data-testid="stExpander"] {
+    border: 1px solid #303640;
+    border-radius: 8px;
+}
+
+hr {
+    border-color: #303640;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] {
+    gap: 5px;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] label {
+    padding: 10px 12px;
+    border-radius: 6px;
+    transition: background-color 0.2s ease;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+    background-color: #252A33;
+}
+
+[data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
+    background-color: rgba(232, 182, 93, 0.12);
+    border-left: 3px solid #E8B65D;
+}
 </style>
 """, unsafe_allow_html=True)
-
 
 # ==================================================
 # CONSTANTS
@@ -100,10 +147,10 @@ SEVERITIES = [
 ]
 
 SEVERITY_COLORS = [
-    "#B91C1C",
-    "#F87171",
-    "#FBBF24",
-    "#34D399"
+    "#FF4D6D",
+    "#FF8A80",
+    "#F5C76B",
+    "#6BC9A5"
 ]
 
 STATUSES = [
@@ -170,28 +217,28 @@ def update_alert(alert_id, status, notes):
 
 def severity_style(value):
     colors = {
-        "CRITICAL": "#B91C1C",
-        "HIGH": "#F87171",
-        "MEDIUM": "#FBBF24",
-        "LOW": "#34D399"
+        "CRITICAL": "#FF4D6D",
+        "HIGH": "#FF8A80",
+        "MEDIUM": "#F5C76B",
+        "LOW": "#6BC9A5"
     }
 
     return (
-        f"color: {colors.get(value, '#94A3B8')};"
+        f"color: {colors.get(value, '#9CA3AF')};"
         "font-weight: bold;"
     )
 
 
 def status_style(value):
     colors = {
-        "OPEN": "#60A5FA",
-        "INVESTIGATING": "#FBBF24",
-        "TRUE_POSITIVE": "#F87171",
-        "FALSE_POSITIVE": "#34D399",
-        "CLOSED": "#94A3B8"
+        "OPEN": "#A5B4FC",
+        "INVESTIGATING": "#F5C76B",
+        "TRUE_POSITIVE": "#FF8A80",
+        "FALSE_POSITIVE": "#6BC9A5",
+        "CLOSED": "#9CA3AF"
     }
 
-    return f"color: {colors.get(value, '#94A3B8')};"
+    return f"color: {colors.get(value, '#9CA3AF')};"
 
 
 # ==================================================
@@ -371,7 +418,7 @@ if page == "Overview":
             ip_chart = (
                 alt.Chart(ip_counts)
                 .mark_bar(
-                    color="#2DD4BF",
+                    color="#E8B65D",
                     cornerRadiusEnd=5
                 )
                 .encode(
@@ -484,8 +531,8 @@ if page == "Overview":
                                 "LOGIN_SUCCESS"
                             ],
                             range=[
-                                "#F87171",
-                                "#34D399"
+                                "#FF8A80",
+                                "#6BC9A5"
                             ]
                         )
                     ),
