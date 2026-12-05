@@ -1,3 +1,4 @@
+from src.investigation import get_investigation_playbook
 import json
 from contextlib import closing
 
@@ -1004,6 +1005,61 @@ elif page == "Alert Investigation":
         )
 
         st.divider()
+
+                # SOC Investigation Playbook
+
+        playbook = get_investigation_playbook(
+            selected["rule_id"]
+        )
+
+        with st.expander("Investigation Playbook", expanded=False):
+
+            if playbook is None:
+
+                st.info(
+                    "No investigation playbook is available "
+                    "for this detection rule."
+                )
+
+            else:
+
+                st.caption(
+                    "Suggested investigation guidance. "
+                    "Verify findings before taking action."
+                )
+
+                st.markdown("**Investigation Steps**")
+
+
+                st.markdown("\n".join(
+                        f"{index}. {step}"
+                        for index, step in enumerate(
+                                playbook["investigation"], start=1
+                        )
+                ))
+
+                st.markdown("**Potential False Positives**")
+
+                st.markdown("\n".join(
+                        f"- {item}"
+                        for item in playbook["false_positives"]
+                ))
+
+                st.markdown("**Recommended Response**")
+
+                st.markdown("\n".join(
+                        f"- {item}"
+                        for item in playbook["response"]
+                ))
+
+                if playbook.get("mitre_url"):
+                    st.markdown(
+                        f"[View MITRE ATT&CK Reference]"
+                        f"({playbook['mitre_url']})"
+                    )
+
+        st.divider()
+
 
         # Investigation form
 

@@ -29,6 +29,17 @@ investigation and evidence management.
 - Security event filtering and sanitized CSV exports.
 - Command-line and dashboard-based log ingestion.
 
+### SOC Investigation Playbooks
+
+- Rule-specific investigation guidance for security alerts.
+- Structured investigation steps to support alert triage.
+- Potential false-positive scenarios.
+- Recommended incident response and escalation actions.
+- Clickable MITRE ATT&CK technique references.
+- Integrated into the existing alert investigation dashboard.
+
+Investigation playbooks provide analyst guidance and do
+not perform automated remediation.
 ## System Architecture
 
 ```mermaid
@@ -191,7 +202,7 @@ Run the automated test suite:
 python -m pytest -q
 ```
 
-Verified development result: **84 passed**
+Verified development result: **91 passed**
 
 Test coverage includes:
 
