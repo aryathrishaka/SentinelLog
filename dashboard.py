@@ -1,3 +1,5 @@
+from pathlib import Path
+from src.windows_parser import parse_windows_csv
 from src.investigation import get_investigation_playbook
 import json
 from contextlib import closing
@@ -288,7 +290,8 @@ with st.sidebar:
             "Log Ingestion",
             "Alert Investigation",
             "Security Events",
-            "Detection Rules"
+            "Detection Rules",
+            "Windows Security"
         ]
     )
 
@@ -296,8 +299,8 @@ with st.sidebar:
 
     st.caption("DATABASE SUMMARY")
 
-    st.write(f"Stored events: {len(events)}")
-    st.write(f"Stored alerts: {len(alerts)}")
+    st.write(f"Stored SSH events: {len(events)}")
+    st.write(f"SSH security alerts: {len(alerts)}")
 
     st.divider()
 
@@ -1377,3 +1380,214 @@ elif page == "Detection Rules":
         "Detection thresholds are configurable demonstration "
         "values and are not universal production standards."
     )
+elif page == "Windows Security":
+
+    st.title("Windows Security")
+
+    st.caption(
+        "Review local Windows authentication "
+        "and security activity."
+    )
+
+    log_path = (
+        Path.home()
+        / "SentinelLog-Private"
+        / "windows_events.csv"
+    )
+
+    if not log_path.exists():
+
+        st.warning(
+            "No Windows security dataset found. "
+            "Export your Windows events first."
+        )
+
+    else:
+
+        windows_events, skipped = parse_windows_csv(
+            log_path
+        )
+
+        if not windows_events:
+
+            st.warning("No valid Windows events found.")
+
+        else:
+
+            windows_df = pd.DataFrame(windows_events)
+
+            successful = windows_df[
+                windows_df["event_id"] == 4624
+            ]
+
+            failed = windows_df[
+                windows_df["event_id"] == 4625
+            ]
+
+            privileged = windows_df[
+                windows_df["event_id"] == 4672
+            ]
+
+            st.caption(
+                "Source: Local Windows Security Event Log"
+            )
+
+            c1, c2, c3, c4 = st.columns(4)
+
+            c1.metric("Total Events", len(windows_df))
+            c2.metric("Successful Logons", len(successful))
+            c3.metric("Failed Logons", len(failed))
+            c4.metric("Special Privilege Events", len(privileged))
+
+            if skipped:
+                st.warning(
+                    f"{len(skipped)} invalid rows skipped."
+                )
+
+            st.divider()
+
+            left, right = st.columns(2)
+
+            with left:
+
+                st.subheader("Security Event Distribution")
+
+                event_counts = (
+                    windows_df["event_type"]
+                    .value_counts()
+                    .rename_axis("Event Type")
+                    .reset_index(name="Count")
+                )
+
+                event_counts["Event Type"] = (
+                    event_counts["Event Type"].replace({
+                        "LOGIN_SUCCESS": "Successful Logons",
+                        "LOGIN_FAILED": "Failed Logons",
+                        "SPECIAL_PRIVILEGES": "Special Privilege Events",
+                        "ACCOUNT_CREATED": "Account Created",
+                        "AUDIT_LOG_CLEARED": "Audit Log Cleared",
+                        "OTHER": "Other Events"
+                    })
+                )
+
+                chart = alt.Chart(event_counts).encode(
+                    x=alt.X("Count:Q", title="Event Count",
+                            scale=alt.Scale(domainMin=0,
+                                domainMax=max(1, int(event_counts["Count"].max() * 1.15)))),
+                    y=alt.Y("Event Type:N", sort="-x", title=None,
+                            axis=alt.Axis(labelLimit=220)),
+                    tooltip=["Event Type:N", "Count:Q"]
+                )
+
+                bars = chart.mark_bar(
+                    color="#E8B65D",
+                    cornerRadiusEnd=5,
+                    size=24
+                )
+
+                labels = chart.mark_text(
+                    align="left",
+                    dx=6,
+                    color="#F1F3F5"
+                ).encode(text=alt.Text("Count:Q", format="d"))
+
+                st.altair_chart(
+                    (bars + labels).properties(
+                        height=200
+                    ).configure_view(stroke=None),
+                    use_container_width=True
+                )
+
+            with right:
+
+                st.subheader("Successful Logon Types")
+
+                if successful.empty:
+
+                    st.info("No successful logons recorded.")
+
+                else:
+
+                    logon_counts = (
+                        successful["logon_description"]
+                        .value_counts()
+                        .rename_axis("Logon Type")
+                        .reset_index(name="Count")
+                    )
+
+                    chart = alt.Chart(logon_counts).encode(
+                        x=alt.X("Count:Q", title="Logon Count",
+                                scale=alt.Scale(domainMin=0,
+                                    domainMax=max(1, int(logon_counts["Count"].max() * 1.15)))),
+                        y=alt.Y("Logon Type:N", sort="-x", title=None,
+                                axis=alt.Axis(labelLimit=220)),
+                        tooltip=["Logon Type:N", "Count:Q"]
+                    )
+
+                    bars = chart.mark_bar(
+                        color="#6BC9A5",
+                        cornerRadiusEnd=5,
+                        size=24
+                    )
+
+                    labels = chart.mark_text(
+                        align="left",
+                        dx=6,
+                        color="#F1F3F5"
+                    ).encode(text=alt.Text("Count:Q", format="d"))
+
+                    st.altair_chart(
+                        (bars + labels).properties(
+                            height=200
+                        ).configure_view(stroke=None),
+                        use_container_width=True
+                    )
+
+            st.divider()
+
+            st.subheader("Windows Event Explorer")
+
+            selected_type = st.selectbox(
+                "Filter event type",
+                ["ALL"] + sorted(
+                    windows_df["event_type"].unique().tolist()
+                )
+            )
+
+            filtered = windows_df.copy()
+
+            if selected_type != "ALL":
+
+                filtered = filtered[
+                    filtered["event_type"] == selected_type
+                ]
+
+            st.dataframe(
+                filtered[
+                    [
+                        "timestamp_utc",
+                        "event_id",
+                        "event_type",
+                        "username",
+                        "logon_description",
+                        "source_ip",
+                        "process_name"
+                    ]
+                ].rename(columns={
+                    "timestamp_utc": "Timestamp (UTC)",
+                    "event_id": "Event ID",
+                    "event_type": "Event Type",
+                    "username": "Username",
+                    "logon_description": "Logon Type",
+                    "source_ip": "Source IP",
+                    "process_name": "Process"
+                }),
+                use_container_width=True,
+                hide_index=True
+            )
+
+            st.info(
+                "Privileged logons and successful logons "
+                "are not inherently malicious. "
+                "Review their context before drawing conclusions."
+            )
