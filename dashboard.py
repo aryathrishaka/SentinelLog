@@ -1,6 +1,8 @@
 from src.windows_collector import collect_windows_logs
 from pathlib import Path
 from src.windows_parser import parse_windows_csv
+from src.windows_detector import detect_windows_threats
+from src.windows_demo import get_windows_demo_events
 from src.investigation import get_investigation_playbook
 import json
 from contextlib import closing
@@ -1792,8 +1794,8 @@ elif page == "Windows Security":
     st.title("Windows Security")
 
     st.caption(
-        "Review local Windows authentication "
-        "and security activity."
+        "Analyse local Windows authentication, identify "
+        "potential threats and investigate security findings."
     )
 
     log_path = (
@@ -1802,67 +1804,90 @@ elif page == "Windows Security":
         / "windows_events.csv"
     )
 
+    data_source = st.radio(
+        "Windows Security Data Source",
+        options=["Local Endpoint", "Demo Dataset"],
+        horizontal=True,
+        key="windows_data_source"
+    )
+
+    demo_mode = data_source == "Demo Dataset"
+
+    if demo_mode:
+
+        st.warning(
+            "SIMULATED SECURITY EVENTS - Demonstration Mode"
+        )
+
+        st.caption(
+            "This dataset is entirely synthetic. "
+            "Your personal Windows logs are not accessed "
+            "or modified in this mode."
+        )
+
     # Windows log collection controls
 
-    left_control, right_control = st.columns([1, 2])
+    if not demo_mode:
 
-    with left_control:
+        left_control, right_control = st.columns([1, 2])
 
-        if st.button(
-            "Collect Latest Logs",
-            type="primary",
-            key="collect_windows_logs",
-            use_container_width=True
-        ):
+        with left_control:
 
-            with st.spinner(
-                "Collecting Windows security events. "
-                "Approve the Windows permission prompt."
+            if st.button(
+                "Collect Latest Logs",
+                type="primary",
+                key="collect_windows_logs",
+                use_container_width=True
             ):
 
-                success, message = collect_windows_logs()
+                with st.spinner(
+                    "Collecting Windows security events. "
+                    "Approve the Windows permission prompt."
+                ):
 
-            if success:
+                    success, message = collect_windows_logs()
 
-                st.session_state["windows_collection_success"] = message
-                st.rerun()
+                if success:
+
+                    st.session_state["windows_collection_success"] = message
+                    st.rerun()
+
+                else:
+
+                    st.error(message)
+
+        with right_control:
+
+            if log_path.exists():
+
+                from datetime import datetime
+
+                last_updated = datetime.fromtimestamp(
+                    log_path.stat().st_mtime
+                )
+
+                st.caption(
+                    "Last dataset update: "
+                    + last_updated.strftime("%d %b %Y, %I:%M:%S %p")
+                )
 
             else:
 
-                st.error(message)
-
-    with right_control:
-
-        if log_path.exists():
-
-            from datetime import datetime
-
-            last_updated = datetime.fromtimestamp(
-                log_path.stat().st_mtime
-            )
+                st.caption("No dataset collected yet.")
 
             st.caption(
-                "Last dataset update: "
-                + last_updated.strftime("%d %b %Y, %I:%M:%S %p")
+                "Collection scope: Last 24 hours | Up to 500 events"
             )
 
-        else:
+        if "windows_collection_success" in st.session_state:
 
-            st.caption("No dataset collected yet.")
-
-        st.caption(
-            "Collection scope: Last 24 hours | Up to 500 events"
-        )
-
-    if "windows_collection_success" in st.session_state:
-
-        st.success(
-            st.session_state.pop("windows_collection_success")
-        )
+            st.success(
+                st.session_state.pop("windows_collection_success")
+            )
 
     st.divider()
 
-    if not log_path.exists():
+    if not demo_mode and not log_path.exists():
 
         st.warning(
             "No Windows security dataset found. "
@@ -1871,9 +1896,16 @@ elif page == "Windows Security":
 
     else:
 
-        windows_events, skipped = parse_windows_csv(
-            log_path
-        )
+        if demo_mode:
+
+            windows_events = get_windows_demo_events()
+            skipped = []
+
+        else:
+
+            windows_events, skipped = parse_windows_csv(
+                log_path
+            )
 
         if not windows_events:
 
@@ -1896,7 +1928,9 @@ elif page == "Windows Security":
             ]
 
             st.caption(
-                "Source: Local Windows Security Event Log"
+                "Source: Synthetic demonstration dataset"
+                if demo_mode
+                else "Source: Local Windows Security Event Log"
             )
 
             c1, c2, c3, c4 = st.columns(4)
@@ -1905,6 +1939,192 @@ elif page == "Windows Security":
             c2.metric("Successful Logons", len(successful))
             c3.metric("Failed Logons", len(failed))
             c4.metric("Special Privilege Events", len(privileged))
+
+            # Windows threat detection
+
+            windows_alerts = detect_windows_threats(windows_events)
+
+            st.divider()
+
+            st.subheader("Windows Threat Detection")
+
+            st.caption(
+                "Rule-based analysis of the currently collected "
+                "Windows Security event dataset."
+            )
+
+            high_alerts = [
+                alert for alert in windows_alerts
+                if alert["severity"] == "HIGH"
+            ]
+
+            medium_alerts = [
+                alert for alert in windows_alerts
+                if alert["severity"] == "MEDIUM"
+            ]
+
+            a1, a2, a3 = st.columns(3)
+
+            a1.metric("Detection Alerts", len(windows_alerts))
+            a2.metric("High Severity", len(high_alerts))
+            a3.metric("Medium Severity", len(medium_alerts))
+
+            if not windows_alerts:
+
+                st.success(
+                    "No detection rules triggered in the "
+                    "currently collected Windows events."
+                )
+
+                st.caption(
+                    "This does not guarantee the endpoint is secure. "
+                    "Detection is limited to available events "
+                    "and implemented rules."
+                )
+
+            else:
+
+                st.warning(
+                    f"{len(windows_alerts)} security findings "
+                    "require analyst review."
+                )
+
+                windows_alert_df = pd.DataFrame(windows_alerts)
+
+                display_columns = {
+                    "severity": "Severity",
+                    "alert_name": "Detection",
+                    "timestamp": "Timestamp (UTC)",
+                    "hostname": "Endpoint",
+                    "username": "Account",
+                    "source_ip": "Source IP",
+                    "event_count": "Evidence Count",
+                    "mitre_attack": "MITRE ATT&CK"
+                }
+
+                st.dataframe(
+                    windows_alert_df[
+                        list(display_columns.keys())
+                    ].rename(columns=display_columns),
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                st.subheader("Investigate Windows Alerts")
+
+                selected_index = st.selectbox(
+                    "Select a Windows alert",
+                    options=list(range(len(windows_alerts))),
+                    format_func=lambda i: (
+                        f"{windows_alerts[i]['severity']} | "
+                        f"{windows_alerts[i]['alert_name']} | "
+                        f"{windows_alerts[i]['timestamp']}"
+                    ),
+                    key="windows_alert_selector"
+                )
+
+                selected_alert = windows_alerts[selected_index]
+
+                st.write(
+                    "**Detection:**",
+                    selected_alert["alert_name"]
+                )
+
+                st.write(
+                    "**Severity:**",
+                    selected_alert["severity"]
+                )
+
+                st.write(
+                    "**Endpoint:**",
+                    selected_alert.get("hostname") or "Unknown"
+                )
+
+                st.write(
+                    "**Account:**",
+                    selected_alert.get("username") or "Unknown"
+                )
+
+                st.write(
+                    "**Source IP:**",
+                    selected_alert.get("source_ip") or "Unavailable"
+                )
+
+                st.info(selected_alert["description"])
+
+                technique = selected_alert["mitre_attack"]
+
+                technique_url = (
+                    "https://attack.mitre.org/techniques/"
+                    + technique.replace(".", "/")
+                    + "/"
+                )
+
+                st.markdown(
+                    f"**MITRE ATT&CK:** "
+                    f"[{technique}]({technique_url})"
+                )
+
+                st.markdown("#### Supporting Event Evidence")
+
+                evidence_ids = selected_alert["evidence_ids"]
+
+                evidence_df = windows_df[
+                    (windows_df["record_id"].isin(evidence_ids))
+                    & (
+                        windows_df["hostname"].str.casefold()
+                        == selected_alert["hostname"].casefold()
+                    )
+                ]
+
+                st.dataframe(
+                    evidence_df,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+            with st.expander("Active Windows Detection Rules"):
+
+                rule_summary = pd.DataFrame([
+                    {
+                        "Detection Rule": "Repeated logon failures",
+                        "Condition": "5 related failures within 300 seconds",
+                        "Severity": "HIGH",
+                        "MITRE ATT&CK": "T1110.001"
+                    },
+                    {
+                        "Detection Rule": "Success after failures",
+                        "Condition": "Successful logon after 5 related failures",
+                        "Severity": "HIGH",
+                        "MITRE ATT&CK": "T1078"
+                    },
+                    {
+                        "Detection Rule": "Security audit log cleared",
+                        "Condition": "Event ID 1102",
+                        "Severity": "HIGH",
+                        "MITRE ATT&CK": "T1070.001"
+                    },
+                    {
+                        "Detection Rule": "New user account created",
+                        "Condition": "Event ID 4720",
+                        "Severity": "MEDIUM",
+                        "MITRE ATT&CK": "T1136"
+                    }
+                ])
+
+                st.dataframe(
+                    rule_summary,
+                    use_container_width=True,
+                    hide_index=True
+                )
+
+                st.caption(
+                    "These thresholds are initial demonstration "
+                    "settings. Alerts require analyst validation."
+                )
+
+            st.divider()
+
 
             if skipped:
                 st.warning(
