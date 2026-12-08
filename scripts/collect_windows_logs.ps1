@@ -2,16 +2,33 @@
 
 $folder = Join-Path $env:USERPROFILE "SentinelLog-Private"
 $output = Join-Path $folder "windows_events.csv"
-$temp = Join-Path $folder "windows_events.tmp"
+$temp = Join-Path $folder (
+    "windows_events_" + [guid]::NewGuid().ToString("N") + ".tmp"
+)
 
 New-Item -ItemType Directory -Path $folder -Force | Out-Null
 
 try {
-    $records = Get-WinEvent -FilterHashtable @{
-        LogName = "Security"
-        Id = 4624,4625,4672,4720,1102
-        StartTime = (Get-Date).AddDays(-1)
-    } -MaxEvents 500
+    # Verify access before interpreting an empty query.
+    Get-WinEvent -ListLog Security -ErrorAction Stop | Out-Null
+
+    try {
+        $records = Get-WinEvent -FilterHashtable @{
+            LogName = "Security"
+            Id = 4624,4625,4672,4720,1102
+            StartTime = (Get-Date).AddDays(-1)
+        } -MaxEvents 500 -ErrorAction Stop
+    }
+    catch {
+        if (
+            $_.FullyQualifiedErrorId -like "NoMatchingEventsFound,*"
+        ) {
+            $records = @()
+        }
+        else {
+            throw
+        }
+    }
 
     $events = @(
         $records | ForEach-Object {
@@ -41,10 +58,13 @@ try {
     )
 
     if ($events.Count -eq 0) {
-        throw "No matching security events found."
-    }
+        $header = 'TimestampUTC,EventId,RecordId,Hostname,Username,SubjectUser,LogonType,SourceIP,ProcessName,TargetLogonId,SubjectLogonId'
 
-    $events | Export-Csv $temp -NoTypeInformation -Encoding UTF8
+        Set-Content -Path $temp -Value $header -Encoding UTF8
+    }
+    else {
+        $events | Export-Csv $temp -NoTypeInformation -Encoding UTF8
+    }
 
     Move-Item -Path $temp -Destination $output -Force
 
