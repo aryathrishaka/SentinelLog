@@ -1,3 +1,4 @@
+from src.windows_collector import collect_windows_logs
 from pathlib import Path
 from src.windows_parser import parse_windows_csv
 from src.investigation import get_investigation_playbook
@@ -43,75 +44,101 @@ st.set_page_config(
 st.markdown("""
 <style>
 
-.block-container {
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-    max-width: 1600px;
+/* APPLICATION BACKGROUND */
+
+[data-testid="stAppViewContainer"] {
+    background:
+        radial-gradient(
+            ellipse at 95% 0%,
+            rgba(22, 128, 61, 0.13),
+            transparent 40%
+        ),
+        #080C09;
 }
 
+[data-testid="stHeader"] {
+    background: transparent;
+}
+
+.block-container {
+    padding-top: 2.2rem;
+    padding-bottom: 2rem;
+    padding-left: 2.5rem;
+    padding-right: 2.5rem;
+    max-width: 1700px;
+}
+
+/* TYPOGRAPHY */
+
+h1 {
+    color: #F0FDF4;
+    font-size: 2.2rem;
+    font-weight: 700;
+    letter-spacing: -1.2px;
+}
+
+h2, h3 {
+    color: #E1F2E6;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+}
+
+[data-testid="stCaptionContainer"] {
+    color: #94A69B;
+}
+
+/* METRIC CARDS */
+
 [data-testid="stMetric"] {
-    background-color: #20242D;
-    border: 1px solid #303640;
-    border-radius: 10px;
-    padding: 20px;
-    transition: border-color 0.2s ease;
+    background: linear-gradient(
+        145deg,
+        #15221A 0%,
+        #0F1812 100%
+    );
+    border: 1px solid #24392B;
+    border-radius: 14px;
+    padding: 22px;
+    min-height: 112px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+    transition:
+        border-color 0.2s ease,
+        background-color 0.2s ease;
 }
 
 [data-testid="stMetric"]:hover {
-    border-color: #E8B65D;
+    border-color: #398651;
 }
 
 [data-testid="stMetricLabel"] {
-    color: #9CA3AF;
+    color: #A7BBAE;
     font-size: 13px;
+    font-weight: 500;
 }
 
 [data-testid="stMetricValue"] {
-    color: #F1F3F5;
+    color: #F0FDF4;
     font-size: 36px;
     font-weight: 700;
     letter-spacing: -1px;
 }
 
+/* SIDEBAR */
+
 [data-testid="stSidebar"] {
-    background-color: #191C23;
-    border-right: 1px solid #303640;
+    background: linear-gradient(
+        180deg,
+        #102017 0%,
+        #0B120E 45%,
+        #080E0A 100%
+    );
+    border-right: 1px solid #24392B;
 }
 
 [data-testid="stSidebar"] h2 {
-    color: #E8B65D;
-    font-size: 24px;
-    font-weight: 700;
+    color: #4ADE80;
+    font-size: 25px;
+    font-weight: 800;
     letter-spacing: 2px;
-}
-
-h1 {
-    font-weight: 650;
-    letter-spacing: -1px;
-}
-
-h2, h3 {
-    letter-spacing: -0.5px;
-    font-weight: 600;
-}
-
-.stButton > button {
-    border-radius: 8px;
-    font-weight: 500;
-}
-
-[data-testid="stDataFrame"] {
-    border: 1px solid #303640;
-    border-radius: 8px;
-}
-
-[data-testid="stExpander"] {
-    border: 1px solid #303640;
-    border-radius: 8px;
-}
-
-hr {
-    border-color: #303640;
 }
 
 [data-testid="stSidebar"] [role="radiogroup"] {
@@ -119,19 +146,290 @@ hr {
 }
 
 [data-testid="stSidebar"] [role="radiogroup"] label {
-    padding: 10px 12px;
-    border-radius: 6px;
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 8px;
+    border-left: 3px solid transparent;
     transition: background-color 0.2s ease;
 }
 
 [data-testid="stSidebar"] [role="radiogroup"] label:hover {
-    background-color: #252A33;
+    background-color: #17281D;
 }
 
 [data-testid="stSidebar"] [role="radiogroup"] label:has(input:checked) {
-    background-color: rgba(232, 182, 93, 0.12);
-    border-left: 3px solid #E8B65D;
+    background: linear-gradient(
+        90deg,
+        rgba(74, 222, 128, 0.16),
+        rgba(74, 222, 128, 0.04)
+    );
+    border-left: 3px solid #4ADE80;
 }
+
+/* BUTTONS */
+
+.stButton > button,
+.stDownloadButton > button {
+    border-radius: 9px;
+    font-weight: 600;
+    min-height: 42px;
+}
+
+[data-testid="stBaseButton-primary"] {
+    background: linear-gradient(
+        110deg,
+        #4ADE80,
+        #22C55E
+    );
+    color: #07130B;
+    border: 1px solid #4ADE80;
+    box-shadow: 0 3px 14px rgba(34, 197, 94, 0.12);
+}
+
+[data-testid="stBaseButton-primary"]:hover {
+    background: #86EFAC;
+    color: #07130B;
+    border-color: #86EFAC;
+}
+
+/* CHART PANELS */
+
+[data-testid="stVegaLiteChart"] {
+    background-color: rgba(17, 28, 21, 0.55);
+    border: 1px solid #24392B;
+    border-radius: 12px;
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+/* TABLES AND EXPANDERS */
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #24392B;
+    border-radius: 10px;
+}
+
+[data-testid="stExpander"] {
+    background-color: #111C15;
+    border: 1px solid #24392B;
+    border-radius: 10px;
+}
+
+/* FORM ELEMENTS */
+
+[data-baseweb="select"] > div {
+    border-radius: 8px;
+}
+
+textarea {
+    border-radius: 8px !important;
+}
+
+/* SECTION SEPARATORS */
+
+hr {
+    border-color: #24392B;
+    opacity: 0.8;
+}
+
+/* SMALL SCREENS */
+
+@media (max-width: 768px) {
+    .block-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    h1 {
+        font-size: 1.7rem;
+    }
+}
+
+
+
+/* PREMIUM WORKSPACE REFINEMENT */
+
+.workspace-eyebrow {
+    color: #86EFAC;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+}
+
+.nav-section {
+    color: #94A69B;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    margin-top: 14px;
+    margin-bottom: 5px;
+}
+
+[data-testid="stSidebar"] .stButton button {
+    text-align: left;
+    justify-content: flex-start;
+    border-radius: 8px;
+    min-height: 38px;
+    width: 100%;
+    box-shadow: none;
+}
+
+[data-testid="stSidebar"] button[kind="secondary"] {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #C5D7CB;
+}
+
+[data-testid="stSidebar"] button[kind="secondary"]:hover {
+    background: #17281D;
+    border-color: #24392B;
+}
+
+[data-testid="stSidebar"] button[kind="primary"] {
+    background: #183B25;
+    color: #86EFAC;
+    border: 1px solid #28593A;
+    border-left: 3px solid #4ADE80;
+}
+
+[data-testid="stSidebar"] button p {
+    text-align: left;
+    font-size: 13px;
+}
+
+[data-testid="stMetric"] {
+    position: relative;
+    border-radius: 12px;
+    min-height: 105px;
+    padding: 19px;
+}
+
+[data-testid="stMetric"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 20px;
+    width: 36px;
+    height: 2px;
+    background: #4ADE80;
+    border-radius: 2px;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #B8CBBE;
+}
+
+[data-testid="stMetricValue"] {
+    font-size: 36px;
+    font-weight: 700;
+}
+
+[data-testid="stCaptionContainer"] {
+    color: #A7BBAE;
+}
+
+[data-testid="stVegaLiteChart"] {
+    padding: 0;
+    border: none;
+    background: transparent;
+    min-width: 0;
+}
+
+[data-testid="stAlert"] {
+    border: 1px solid #28543A;
+    border-radius: 10px;
+}
+
+[data-testid="stAlert"] [data-baseweb="notification"] {
+    background-color: #14291B;
+    color: #D1FAE5;
+}
+
+h1 {
+    font-size: 2.35rem;
+    letter-spacing: -1.3px;
+}
+
+h2, h3 {
+    font-weight: 600;
+    letter-spacing: -0.45px;
+}
+
+hr {
+    margin-top: 1.2rem;
+    margin-bottom: 1.2rem;
+}
+
+
+
+
+/* FINAL REFINEMENTS */
+
+.sentinel-brand {
+    color: #F0FDF4;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    text-shadow: 0 0 16px rgba(74,222,128,0.15);
+}
+
+.sentinel-brand span {
+    color: #4ADE80;
+}
+
+[data-testid="stSidebar"] button {
+    justify-content: flex-start !important;
+    padding-left: 14px !important;
+}
+
+[data-testid="stSidebar"] button p {
+    text-align: left !important;
+}
+
+[data-testid="stSidebar"] button [data-testid="stMarkdownContainer"] {
+    width: 100%;
+    text-align: left !important;
+}
+
+.system-panel {
+    background: #11251A;
+    border: 1px solid #28543A;
+    border-radius: 8px;
+    padding: 12px;
+    color: #A7DDB6;
+    font-size: 13px;
+}
+
+.system-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    background: #4ADE80;
+    border-radius: 50%;
+    margin-right: 8px;
+}
+
+[data-testid="stMetric"] {
+    min-height: 100px;
+    padding: 18px;
+}
+
+[data-testid="stMetricValue"] {
+    font-size: 38px;
+    font-weight: 700;
+}
+
+[data-testid="stVerticalBlock"] {
+    gap: 0.85rem;
+}
+
+hr {
+    margin-top: 0.8rem;
+    margin-bottom: 0.8rem;
+}
+
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -149,10 +447,10 @@ SEVERITIES = [
 ]
 
 SEVERITY_COLORS = [
-    "#FF4D6D",
-    "#FF8A80",
-    "#F5C76B",
-    "#6BC9A5"
+    "#EF4444",
+    "#FB7185",
+    "#FBBF24",
+    "#34D399"
 ]
 
 STATUSES = [
@@ -219,28 +517,28 @@ def update_alert(alert_id, status, notes):
 
 def severity_style(value):
     colors = {
-        "CRITICAL": "#FF4D6D",
-        "HIGH": "#FF8A80",
-        "MEDIUM": "#F5C76B",
-        "LOW": "#6BC9A5"
+        "CRITICAL": "#EF4444",
+        "HIGH": "#FB7185",
+        "MEDIUM": "#FBBF24",
+        "LOW": "#34D399"
     }
 
     return (
-        f"color: {colors.get(value, '#9CA3AF')};"
+        f"color: {colors.get(value, '#94A69B')};"
         "font-weight: bold;"
     )
 
 
 def status_style(value):
     colors = {
-        "OPEN": "#A5B4FC",
-        "INVESTIGATING": "#F5C76B",
-        "TRUE_POSITIVE": "#FF8A80",
-        "FALSE_POSITIVE": "#6BC9A5",
-        "CLOSED": "#9CA3AF"
+        "OPEN": "#93C5FD",
+        "INVESTIGATING": "#FBBF24",
+        "TRUE_POSITIVE": "#FB7185",
+        "FALSE_POSITIVE": "#34D399",
+        "CLOSED": "#94A69B"
     }
 
-    return f"color: {colors.get(value, '#9CA3AF')};"
+    return f"color: {colors.get(value, '#94A69B')};"
 
 
 # ==================================================
@@ -277,23 +575,72 @@ investigating_alerts = alerts[
 
 with st.sidebar:
 
-    st.markdown("## SENTINELLOG")
+    st.markdown(
+        '<div class="sentinel-brand">SENTINEL<span>LOG</span></div>',
+        unsafe_allow_html=True
+    )
 
     st.caption("Security Operations Workspace")
 
     st.divider()
 
-    page = st.radio(
-        "Navigation",
-        [
-            "Overview",
-            "Log Ingestion",
-            "Alert Investigation",
-            "Security Events",
-            "Detection Rules",
-            "Windows Security"
-        ]
+    navigation_pages = [
+        "Overview",
+        "Windows Security",
+        "Security Events",
+        "Alert Investigation",
+        "Detection Rules",
+        "Log Ingestion"
+    ]
+
+    if "workspace_page" not in st.session_state:
+        st.session_state["workspace_page"] = "Overview"
+
+    st.markdown(
+        '<div class="nav-section">MONITORING</div>',
+        unsafe_allow_html=True
     )
+
+    for item in navigation_pages[:3]:
+        if st.button(
+            item,
+            key=f"nav_{item}",
+            type="primary" if st.session_state["workspace_page"] == item else "secondary",
+            use_container_width=True
+        ):
+            st.session_state["workspace_page"] = item
+            st.rerun()
+
+    st.markdown(
+        '<div class="nav-section">INVESTIGATION</div>',
+        unsafe_allow_html=True
+    )
+
+    for item in navigation_pages[3:5]:
+        if st.button(
+            item,
+            key=f"nav_{item}",
+            type="primary" if st.session_state["workspace_page"] == item else "secondary",
+            use_container_width=True
+        ):
+            st.session_state["workspace_page"] = item
+            st.rerun()
+
+    st.markdown(
+        '<div class="nav-section">DATA MANAGEMENT</div>',
+        unsafe_allow_html=True
+    )
+
+    if st.button(
+        "Log Ingestion",
+        key="nav_ingestion",
+        type="primary" if st.session_state["workspace_page"] == "Log Ingestion" else "secondary",
+        use_container_width=True
+    ):
+        st.session_state["workspace_page"] = "Log Ingestion"
+        st.rerun()
+
+    page = st.session_state["workspace_page"]
 
     st.divider()
 
@@ -306,17 +653,22 @@ with st.sidebar:
 
     st.caption("SYSTEM INFORMATION")
 
-    st.info("Mode: Batch security analysis")
+    st.markdown(
+        '<div class="system-panel">'
+        '<span class="system-dot"></span>'
+        'On-demand analysis</div>',
+        unsafe_allow_html=True
+    )
 
     st.caption(
-        "Supports Linux SSH password authentication logs."
+        "Linux SSH detection and Windows security analysis."
     )
 
     st.caption(
         "Storage timezone: UTC | Configurable source timestamps"
     )
 
-    st.caption("SentinelLog • v1.0 Prototype")
+    st.caption("SentinelLog • v2.0-dev")
 
 
 # ==================================================
@@ -325,10 +677,14 @@ with st.sidebar:
 
 if page == "Overview":
 
-    st.title("Security Operations Overview")
+    st.markdown(
+        '<div class="workspace-eyebrow">MONITORING / SSH SECURITY</div>',
+        unsafe_allow_html=True
+    )
+    st.title("Security Operations")
 
     st.caption(
-        "Authentication monitoring, threat detection "
+        "Linux SSH authentication monitoring, threat detection "
         "and security investigations."
     )
 
@@ -365,7 +721,7 @@ if page == "Overview":
 
             severity_chart = (
                 alt.Chart(severity_counts)
-                .mark_bar(cornerRadiusEnd=5)
+                .mark_bar(cornerRadiusEnd=5, size=22)
                 .encode(
                     x=alt.X(
                         "Alerts:Q",
@@ -394,7 +750,22 @@ if page == "Overview":
             )
 
             st.altair_chart(
-                severity_chart,
+                (severity_chart + severity_chart.mark_text(
+                    align="right",
+                    dx=-8,
+                    color="#08120C",
+                    fontSize=12,
+                    fontWeight="bold"
+                ).encode(
+                    text=alt.Text("Alerts:Q", format="d"),
+                    color=alt.value("#08120C")
+                )).configure_axis(
+                    labelFontSize=12,
+                    titleFontSize=12,
+                    labelColor="#B8CBBE",
+                    titleColor="#A7BBAE",
+                    gridColor="#24392B"
+                ).configure_view(stroke=None),
                 use_container_width=True
             )
 
@@ -421,8 +792,9 @@ if page == "Overview":
             ip_chart = (
                 alt.Chart(ip_counts)
                 .mark_bar(
-                    color="#E8B65D",
-                    cornerRadiusEnd=5
+                    color="#FB7185",
+                    cornerRadiusEnd=5,
+                    size=22
                 )
                 .encode(
                     x=alt.X(
@@ -444,7 +816,22 @@ if page == "Overview":
             )
 
             st.altair_chart(
-                ip_chart,
+                (ip_chart + ip_chart.mark_text(
+                    align="right",
+                    dx=-8,
+                    color="#08120C",
+                    fontSize=12,
+                    fontWeight="bold"
+                ).encode(
+                    text=alt.Text("Failed Attempts:Q", format="d"),
+                    color=alt.value("#08120C")
+                )).configure_axis(
+                    labelFontSize=12,
+                    titleFontSize=12,
+                    labelColor="#B8CBBE",
+                    titleColor="#A7BBAE",
+                    gridColor="#24392B"
+                ).configure_view(stroke=None),
                 use_container_width=True
             )
 
@@ -534,8 +921,8 @@ if page == "Overview":
                                 "LOGIN_SUCCESS"
                             ],
                             range=[
-                                "#FF8A80",
-                                "#6BC9A5"
+                                "#FB7185",
+                                "#34D399"
                             ]
                         )
                     ),
@@ -622,6 +1009,10 @@ if page == "Overview":
 
 elif page == "Log Ingestion":
 
+    st.markdown(
+        '<div class="workspace-eyebrow">DATA MANAGEMENT / COLLECTION</div>',
+        unsafe_allow_html=True
+    )
     st.title("Log Ingestion")
 
     st.caption(
@@ -815,6 +1206,10 @@ elif page == "Log Ingestion":
 
 elif page == "Alert Investigation":
 
+    st.markdown(
+        '<div class="workspace-eyebrow">INVESTIGATION / ALERT TRIAGE</div>',
+        unsafe_allow_html=True
+    )
     st.title("Alert Investigation")
 
     st.caption(
@@ -1181,7 +1576,11 @@ elif page == "Alert Investigation":
 
 elif page == "Security Events":
 
-    st.title("Security Event Explorer")
+    st.markdown(
+        '<div class="workspace-eyebrow">MONITORING / EVENT EXPLORER</div>',
+        unsafe_allow_html=True
+    )
+    st.title("Security Events")
 
     st.caption(
         "Search, filter and export normalized authentication events."
@@ -1286,7 +1685,11 @@ elif page == "Security Events":
 
 elif page == "Detection Rules":
 
-    st.title("Detection Rule Configuration")
+    st.markdown(
+        '<div class="workspace-eyebrow">INVESTIGATION / DETECTION ENGINE</div>',
+        unsafe_allow_html=True
+    )
+    st.title("Detection Rules")
 
     st.caption(
         "Inspect the YAML-based detection policy "
@@ -1382,6 +1785,10 @@ elif page == "Detection Rules":
     )
 elif page == "Windows Security":
 
+    st.markdown(
+        '<div class="workspace-eyebrow">MONITORING / ENDPOINT SECURITY</div>',
+        unsafe_allow_html=True
+    )
     st.title("Windows Security")
 
     st.caption(
@@ -1394,6 +1801,66 @@ elif page == "Windows Security":
         / "SentinelLog-Private"
         / "windows_events.csv"
     )
+
+    # Windows log collection controls
+
+    left_control, right_control = st.columns([1, 2])
+
+    with left_control:
+
+        if st.button(
+            "Collect Latest Logs",
+            type="primary",
+            key="collect_windows_logs",
+            use_container_width=True
+        ):
+
+            with st.spinner(
+                "Collecting Windows security events. "
+                "Approve the Windows permission prompt."
+            ):
+
+                success, message = collect_windows_logs()
+
+            if success:
+
+                st.session_state["windows_collection_success"] = message
+                st.rerun()
+
+            else:
+
+                st.error(message)
+
+    with right_control:
+
+        if log_path.exists():
+
+            from datetime import datetime
+
+            last_updated = datetime.fromtimestamp(
+                log_path.stat().st_mtime
+            )
+
+            st.caption(
+                "Last dataset update: "
+                + last_updated.strftime("%d %b %Y, %I:%M:%S %p")
+            )
+
+        else:
+
+            st.caption("No dataset collected yet.")
+
+        st.caption(
+            "Collection scope: Last 24 hours | Up to 500 events"
+        )
+
+    if "windows_collection_success" in st.session_state:
+
+        st.success(
+            st.session_state.pop("windows_collection_success")
+        )
+
+    st.divider()
 
     if not log_path.exists():
 
@@ -1480,7 +1947,7 @@ elif page == "Windows Security":
                 )
 
                 bars = chart.mark_bar(
-                    color="#E8B65D",
+                    color="#4ADE80",
                     cornerRadiusEnd=5,
                     size=24
                 )
@@ -1488,7 +1955,7 @@ elif page == "Windows Security":
                 labels = chart.mark_text(
                     align="left",
                     dx=6,
-                    color="#F1F3F5"
+                    color="#F0FDF4"
                 ).encode(text=alt.Text("Count:Q", format="d"))
 
                 st.altair_chart(
@@ -1525,7 +1992,7 @@ elif page == "Windows Security":
                     )
 
                     bars = chart.mark_bar(
-                        color="#6BC9A5",
+                        color="#34D399",
                         cornerRadiusEnd=5,
                         size=24
                     )
@@ -1533,7 +2000,7 @@ elif page == "Windows Security":
                     labels = chart.mark_text(
                         align="left",
                         dx=6,
-                        color="#F1F3F5"
+                        color="#F0FDF4"
                     ).encode(text=alt.Text("Count:Q", format="d"))
 
                     st.altair_chart(
