@@ -2065,6 +2065,48 @@ elif page == "Windows Security":
                     f"[{technique}]({technique_url})"
                 )
 
+                windows_playbook = get_investigation_playbook(
+                    selected_alert["rule_id"]
+                )
+
+                if windows_playbook:
+
+                    st.markdown("#### SOC Investigation Playbook")
+
+                    st.caption(
+                        "Analyst guidance only. "
+                        "No response actions are executed automatically."
+                    )
+
+                    st.markdown("**Potential Security Impact**")
+                    st.write(windows_playbook["impact"])
+
+                    with st.expander(
+                        "Investigation Steps",
+                        expanded=True
+                    ):
+
+                        for number, step in enumerate(
+                            windows_playbook["investigation"],
+                            start=1
+                        ):
+                            st.markdown(f"{number}. {step}")
+
+                    with st.expander("Possible False Positives"):
+
+                        for item in windows_playbook["false_positives"]:
+                            st.markdown(f"- {item}")
+
+                    with st.expander("Recommended Response"):
+
+                        for item in windows_playbook["response"]:
+                            st.markdown(f"- {item}")
+
+                    with st.expander("Escalation Criteria"):
+
+                        for item in windows_playbook["escalation"]:
+                            st.markdown(f"- {item}")
+
                 st.markdown("#### Supporting Event Evidence")
 
                 evidence_ids = selected_alert["evidence_ids"]
